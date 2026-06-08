@@ -1,0 +1,300 @@
+
+services:
+
+  postgres:
+    image: postgres:13
+    container_name: awcp-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: always
+
+  temporal:
+    image: temporalio/auto-setup:1.22
+    container_name: awcp-temporal
+    environment:
+      - DB=postgresql
+      - DB_PORT=5432
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PWD=${POSTGRES_PASSWORD}
+      - POSTGRES_SEEDS=postgres
+      - POSTGRES_DB=${POSTGRES_DB}
+    ports:
+      - "7233:7233"
+    depends_on:
+      - postgres
+    restart: always
+
+  temporal-ui:
+    image: temporalio/ui:latest
+    container_name: awcp-temporal-ui
+    ports:
+      - "8080:8080"
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+    depends_on:
+      - temporal
+    restart: always
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: awcp-prometheus
+    ports:
+      - "9090:9090"
+    # volumes:
+    #   - ./prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+    volumes:
+      - prometheus_data:/prometheus
+      - ./prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+    # command:
+    #   - "--config.file=/etc/prometheus/prometheus.yaml"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+    restart: always
+
+  loki:
+    image: grafana/loki:latest
+    container_name: awcp-loki
+    ports:
+      - "3100:3100"
+    command:
+      - "-config.file=/etc/loki/local-config.yaml"
+    # volumes:
+    #   - ./loki.yaml:/etc/loki/local-config.yaml:ro
+    volumes:
+      - loki_data:/loki
+      - ./loki.yaml:/etc/loki/local-config.yaml:ro
+    restart: always
+
+  tempo:
+    image: grafana/tempo:latest
+    container_name: awcp-tempo
+    ports:
+      - "3200:3200"
+      - "4317:4317"
+    command:
+      - "-config.file=/etc/tempo.yaml"
+    # volumes:
+    #   - ./tempo.yaml:/etc/tempo.yaml:ro
+    volumes:
+      - tempo_data:/var/tempo
+      - ./tempo.yaml:/etc/tempo.yaml:ro
+    restart: always
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    container_name: awcp-otel-collector
+    command:
+      - "--config=/etc/otel-collector-config.yaml"
+    ports:
+      - "4318:4318"
+      - "8889:8889"
+    volumes:
+      - ./otel.yaml:/etc/otel-collector-config.yaml:ro
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+    restart: always
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: awcp-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+    restart: always
+
+volumes:
+  postgres_data:
+  grafana_data:
+  prometheus_data:
+  loki_data:
+  tempo_data:
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#----------------------------------------------------------
+# services:
+
+#   postgres:
+#     image: postgres:13
+#     container_name: awcp-postgres
+#     environment:
+#       POSTGRES_USER: ${POSTGRES_USER}
+#       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+#       POSTGRES_DB: ${POSTGRES_DB}
+#     volumes:
+#       - postgres_data:/var/lib/postgresql/data
+#     ports:
+#       - "5432:5432"
+#     restart: always
+#     # healthcheck:
+#     #   test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+#     #   interval: 10s
+#     #   timeout: 5s
+#     #   retries: 5
+
+#   temporal:
+#     image: temporalio/auto-setup:1.22
+#     container_name: awcp-temporal
+#     environment:
+#       - DB=postgresql
+#       - DB_PORT=5432
+#       - POSTGRES_USER=${POSTGRES_USER}
+#       - POSTGRES_PWD=${POSTGRES_PASSWORD}
+#       - POSTGRES_SEEDS=postgres
+#       - POSTGRES_DB=${POSTGRES_DB}
+#     ports:
+#       - "7233:7233"
+#     depends_on:
+#       - postgres
+#     restart: always
+#     # healthcheck:
+#     #   test: ["CMD", "nc", "-z", "localhost", "7233"]
+#     #   interval: 10s
+#     #   timeout: 5s
+#     #   retries: 5
+
+#   temporal-ui:
+#     image: temporalio/ui:latest
+#     container_name: awcp-temporal-ui
+#     ports:
+#       - "8080:8080"
+#     environment:
+#       - TEMPORAL_ADDRESS=temporal:7233
+#     depends_on:
+#       - temporal
+#     restart: always
+
+#   prometheus:
+#     image: prom/prometheus:latest
+#     container_name: awcp-prometheus
+#     ports:
+#       - "9090:9090"
+#     restart: always
+#     volumes:
+#       - ./prometheus.yaml:/etc/prometheus/prometheus.yaml
+    
+
+
+#   loki:
+#     image: grafana/loki:latest
+#     container_name: awcp-loki
+#     ports:
+#       - "3100:3100"
+#     volumes:
+#       - ./loki.yaml:/etc/loki/local-config.yaml
+
+#     command: -config.file=/etc/loki/local-config.yaml
+
+#     restart: always
+
+#   # tempo:
+#   #   image: grafana/tempo:latest
+#   #   container_name: awcp-tempo
+#   #   ports:
+#   #     - "3200:3200"
+#   #     - "4317:4317"
+#   #   restart: always
+
+#   tempo:
+#     image: grafana/tempo:latest
+#     container_name: awcp-tempo
+#     command: ["-config.file=/etc/tempo.yaml"]
+#     volumes:
+#       - ./tempo.yaml:/etc/tempo.yaml
+#     ports:
+#       - "3200:3200"
+#       # - "4317:4317"
+#     restart: always
+
+#   otel-collector:
+#     image: otel/opentelemetry-collector-contrib:latest
+#     container_name: awcp-otel-collector
+#     command: ["--config=/etc/otel.yaml"]
+#     volumes:
+#       - ./otel.yaml:/etc/otel.yaml
+#     depends_on:
+#       - tempo
+#       - prometheus
+#     ports:
+#       - "4317:4317"
+#       - "4318:4318"
+#     restart: always
+
+#   grafana:
+#     image: grafana/grafana:latest
+#     container_name: awcp-grafana
+#     ports:
+#       - "3000:3000"
+#     environment:
+#       GF_SECURITY_ADMIN_USER: admin
+#       GF_SECURITY_ADMIN_PASSWORD: admin
+#     restart: always
+
+#   # minio:
+#   #   image: minio/minio
+#   #   container_name: awcp-minio
+#   #   command: server /data --console-address ":9001"
+#   #   environment:
+#   #     MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+#   #     MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+#   #   ports:
+#   #     - "9000:9000"
+#   #     - "9001:9001"
+#   #   volumes:
+#   #     - minio_data:/data
+#   #   restart: always
+
+# volumes:
+#   postgres_data:
+#   # minio_data:
+# -----------------------------------------------------------------------------------------

@@ -1,0 +1,54 @@
+
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+    timeout: 5s           # flush batch after this duration even if not full
+    send_batch_size: 1000 # flush when batch reaches this many spans/metrics/logs
+    send_batch_max_size: 1500 # hard cap; prevents unbounded memory growth
+
+exporters:
+
+  prometheus:
+    endpoint: "0.0.0.0:8889"
+
+  otlp:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+
+  # loki:
+  #   endpoint: http://loki:3100/otlp
+  #   tls:
+  #     insecure: true
+
+  otlphttp:
+    endpoint: http://loki:3100/otlp
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [prometheus]
+
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp]
+
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      # exporters: [loki]
+      exporters: [otlphttp]             # ← was "loki"
